@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: int_installments_risk
+    description: >
+      Client-level aggregation of installment payment behavior.
+      Used to derive delinquency and payment behavior features.
+
+    columns:
+      - name: sk_id_curr
+        description: Client identifier
+        tests:
+          - not_null
+          - unique
+
+      - name: total_installments
+        description: Total number of installments observed
+
+      - name: late_installments
+        description: Number of late installments
+
+      - name: pct_late_installments
+        description: Share of installments paid late
+
+      - name: avg_days_overdue
+        description: Average days overdue for late installments
+
+      - name: max_days_overdue
+        description: Maximum days overdue across installments
+
+      - name: avg_payment_ratio
+        description: Average ratio of paid to expected installment amount
+
+      - name: ever_late
+        description: Whether the client has ever been late
+
+  - name: int_bureau_risk
+    description: >
+      Client-level aggregation of external credit bureau data.
+      Summarizes credit volume, status, and delinquency history.
+
+    columns:
+      - name: sk_id_curr
+        description: Client identifier
+        tests:
+          - not_null
+          - unique
+
+      - name: total_credits
+        description: Total number of bureau-reported credits
+
+      - name: active_credits_count
+        description: Number of currently active credits
+
+      - name: closed_credits_count
+        description: Number of closed credits
+
+      - name: overdue_credits_count
+        description: Number of credits with overdue payments
+
+      - name: avg_days_overdue
+        description: Average days overdue for overdue credits
+
+      - name: max_days_overdue
+        description: Maximum days overdue across bureau credits
+
+      - name: debt_to_credit_ratio
+        description: Ratio of total debt to total credit amount

@@ -1,0 +1,274 @@
+version: 2
+
+sources:
+  - name: home_credit
+    schema: public
+    tables:
+      - name: application_train
+        description: "Loan applications with customer demographic and target default flag"
+        columns:
+          - name: sk_id_curr
+            tests:
+              - unique
+              - not_null
+          - name: target
+            tests:
+              - not_null
+              - accepted_values:
+                    values: [0, 1]
+
+      - name: bureau
+        description: "External credit history for loan applicants"
+        columns:
+          - name: sk_id_curr
+            tests:
+              - not_null
+              - relationships:
+                  to: source('home_credit', 'application_train')
+                  field: sk_id_curr
+          - name: sk_id_bureau
+            tests:
+              - not_null
+              - unique
+
+      - name: installments_payments
+        description: "Repayment history for the previously disbursed credits in Home Credit related to the loans in our sample."
+        columns:
+          - name: sk_id_curr
+            tests:
+              - not_null
+              - relationships:
+                  to: source('home_credit', 'application_train')
+                  field: sk_id_curr
+          - name: sk_id_prev
+            tests:
+              - not_null
+
+
+
+models:
+  - name: stg_application_train
+    description: "Staging model for client applications, cleaned and standardized with raw + derived fields"
+    columns:
+      - name: sk_id_curr
+        description: "Unique client identifier"
+        tests:
+          - unique
+          - not_null
+
+      - name: target
+        description: "Loan default flag (0 = repaid, 1 = default)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
+
+      - name: is_default
+        description: "Boolean version of target for readability"
+        tests:
+          - not_null
+
+      - name: days_birth
+        description: "Raw days before application representing client age (negative values)"
+      - name: age_years
+        description: "Client age in years, derived from days_birth"
+        tests:
+          - not_null
+
+      - name: days_employed
+        description: "Raw days employed before application, may contain sentinel value 365243"
+      - name: employment_years
+        description: "Employment duration in years, null if sentinel value (365243)"
+
+      - name: days_registration
+        description: "Raw days since registration"
+      - name: years_registration
+        description: "Registration duration in years, derived from days_registration"
+
+      - name: days_publish
+        description: "Raw days since ID was published"
+      - name: years_publish
+        description: "Years since ID was published, derived from days_id_publish"
+
+      - name: income_total
+        description: "Total client income"
+        tests:
+          - not_null
+      - name: credit_amount
+        description: "Loan credit amount"
+        tests:
+          - not_null
+      - name: annuity_amount
+        description: "Loan annuity amount"
+      - name: goods_price
+        description: "Price of goods purchased with loan"
+      - name: cnt_children
+        description: "Number of children the client has"
+
+      - name: owns_car
+        description: "Boolean flag if client owns a car"
+      - name: owns_realty
+        description: "Boolean flag if client owns real estate"
+      - name: has_phone
+        description: "Boolean flag if client has a phone number"
+      - name: has_email
+        description: "Boolean flag if client has an email"
+      - name: has_work_phone
+        description: "Boolean flag if client has a work phone"
+      - name: has_mobile
+        description: "Boolean flag if client has a mobile phone"
+
+      - name: contract_type
+        description: "Type of loan contract (normalized lowercase)"
+      - name: gender
+        description: "Client gender (normalized lowercase)"
+      - name: income_type
+        description: "Type of income source (normalized lowercase)"
+      - name: education_type
+        description: "Education level (normalized lowercase)"
+      - name: family_status
+        description: "Family status (normalized lowercase)"
+      - name: housing_type
+        description: "Housing situation (normalized lowercase)"
+      - name: occupation_type
+        description: "Occupation type (normalized lowercase)"
+      - name: organization_type
+        description: "Organization type (normalized lowercase)"
+
+      - name: region_rating_client
+        description: "Client region rating"
+      - name: region_rating_client_w_city
+        description: "Client region rating with city"
+      - name: def_30_cnt_social_circle
+        description: "Number of defaults in social circle within 30 days"
+      - name: def_60_cnt_social_circle
+        description: "Number of defaults in social circle within 60 days"
+      - name: obs_30_cnt_social_circle
+        description: "Number of observations in social circle within 30 days"
+      - name: obs_60_cnt_social_circle
+        description: "Number of observations in social circle within 60 days"
+
+      - name: credit_to_income_ratio
+        description: "Ratio of credit amount to total income"
+      - name: annuity_to_income_ratio
+        description: "Ratio of annuity amount to total income"
+      - name: def_obs_ratio_30
+        description: "Default-to-observation ratio in social circle (30 days)"
+      - name: def_obs_ratio_60
+        description: "Default-to-observation ratio in social circle (60 days)"
+
+  - name: stg_bureau
+    description: "Staging model for bureau credit records, cleaned, normalized, and enriched with derived risk features"
+    columns:
+      - name: sk_id_bureau
+        description: "Unique bureau record identifier"
+        tests:
+          - unique
+          - not_null
+      - name: sk_id_curr
+        description: "Application-level identifier linking bureau records to clients"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_application_train')
+              field: sk_id_curr
+      - name: credit_active
+        description: "Status of the credit (active, closed, sold, bad debt)"
+        tests:
+          - accepted_values:
+              values: ['active', 'closed', 'sold', 'bad debt']
+      - name: credit_currency
+        description: "Currency of the credit (normalized lowercase)"
+      - name: credit_type
+        description: "Type of credit (normalized lowercase)"
+      - name: days_credit
+        description: "Days before application when credit was granted (negative = before application)"
+      - name: days_credit_enddate
+        description: "Scheduled end date of the credit in days offset"
+      - name: days_enddate_fact
+        description: "Actual end date of the credit in days offset"
+      - name: days_credit_update
+        description: "Days since last credit update"
+      - name: credit_day_overdue
+        description: "Number of days credit is overdue"
+      - name: credit_sum
+        description: "Total credit amount for this bureau record"
+        tests:
+          - not_null
+      - name: credit_debt
+        description: "Outstanding debt amount for this bureau record"
+      - name: credit_limit
+        description: "Credit limit amount for this bureau record"
+      - name: credit_overdue
+        description: "Overdue amount for this bureau record"
+      - name: max_overdue
+        description: "Maximum overdue amount observed"
+      - name: annuity_amount
+        description: "Annuity amount for this bureau record"
+      - name: prolong_count
+        description: "Number of times credit was prolonged"
+
+      - name: scheduled_duration_days
+        description: "Scheduled duration of the credit in days (enddate - startdate)"
+      - name: actual_duration_days
+        description: "Actual duration of the credit in days (fact enddate - startdate)"
+      - name: debt_to_credit_ratio
+        description: "Ratio of debt to total credit amount"
+      - name: overdue_to_credit_ratio
+        description: "Ratio of overdue amount to total credit amount"
+      - name: limit_to_credit_ratio
+        description: "Ratio of credit limit to total credit amount"
+      - name: debt_to_limit_ratio
+        description: "Ratio of debt amount to credit limit"
+      - name: is_active
+        description: "Boolean flag if credit is active"
+        tests:
+          - not_null
+      - name: is_closed
+        description: "Boolean flag if credit is closed"
+  
+  - name: stg_installments_payments
+    description: >
+      Staging model for installment-level repayment history on previous credits.
+      Includes cleaned numeric fields and derived payment behavior indicators.
+
+    columns:
+      - name: sk_id_prev
+        description: "ID of previous credit in Home credit related to loan in our sample. (One loan in our sample can have 0,1,2 or more previous loans in Home Credit)"
+        tests:
+          - not_null
+      - name: sk_id_curr
+        description: "ID of loan in our sample"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_application_train')
+              field: sk_id_curr
+      - name: num_instalment_version
+        description: "Version of installment calendar (0 is for credit card) of previous credit. Change of installment version from month to month signifies that some parameter of payment calendar has changed"
+      - name: num_instalment_number
+        description: "On which installment we observe payment"
+      - name: day_instalment
+        description: "When the installment of previous credit was supposed to be paid (relative to application date of current loan)"
+      - name: days_entry_payment
+        description: "When was the installments of previous credit paid actually (relative to application date of current loan)"
+      - name: amt_instalment
+        description: "Prescribed (expected) installment amount"
+        tests:
+          - not_null
+      - name: amt_payment
+        description: "Actual amount paid by the client for the installment"
+        tests:
+          - not_null
+
+      # Derived columns
+      - name: payment_diff
+        description: "Difference between actual payment and expected installment amount"
+      - name: days_overdue
+        description: "Number of days payment was late (positive = late, negative/zero = on time or early)"
+      - name: payment_ratio
+        description: "Ratio of actual payment to expected installment amount"
+      - name: is_overdue
+        description: "Boolean flag indicating whether the installment payment was overdue"
+        tests:
+          - not_null
